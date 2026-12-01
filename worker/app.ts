@@ -47,6 +47,11 @@ export function createApp(env: Env): Hono<AppEnv> {
         if (upgradeHeader?.toLowerCase() === 'websocket') {
             return next();
         }
+
+        // Skip for internal server-to-server routes (authenticated by X-Internal-Secret instead).
+        if (c.req.url.includes('/api/internal/')) {
+            return next();
+        }
         
         try {
             // Handle GET requests - establish CSRF token if needed

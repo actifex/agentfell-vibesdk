@@ -19,6 +19,7 @@ import {
 	cn,
 	useSidebar,
 } from '@cloudflare/kumo';
+import { AgentfellLogo } from '@/components/icons/agentfell-logo';
 import { useAuth } from '@/contexts/auth-context';
 import { useApps, useFavoriteApps, useRecentApps } from '@/hooks/use-apps';
 import { AppActionsDropdown } from '@/components/shared/AppActionsDropdown';
@@ -262,8 +263,7 @@ export function AppSidebar() {
 			>
 				{isCollapsed ? (
 					<div className="relative flex size-9 items-center justify-center">
-						<CloudflareLogo
-							variant="glyph"
+						<AgentfellLogo
 							className="size-7 shrink-0 transition-opacity group-hover/sidebar:opacity-0 group-focus-within/sidebar:opacity-0"
 						/>
 						<Sidebar.Trigger
@@ -277,12 +277,11 @@ export function AppSidebar() {
 							to="/"
 							className="flex min-w-0 flex-1 items-center gap-2.5 text-kumo-strong"
 						>
-							<CloudflareLogo
-								variant="glyph"
+							<AgentfellLogo
 								className="size-7 shrink-0"
 							/>
 							<span className="min-w-0 flex-1 truncate text-base font-black font-funky-mono uppercase tracking-wide">
-								Build
+								Websites
 							</span>
 						</Link>
 						<Sidebar.Trigger

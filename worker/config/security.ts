@@ -209,7 +209,7 @@ export function getSecureHeadersConfig(env: Env): SecureHeadersConfig {
             mediaSrc: ["'self'"],
             workerSrc: ["'self'", "blob:"],
             formAction: ["'self'"],
-            frameAncestors: ["'none'"],
+            frameAncestors: isDevelopment ? ["'self'", "http://localhost:*"] : ["'none'"],
             baseUri: ["'self'"],
             manifestSrc: ["'self'"],
             upgradeInsecureRequests: !isDevelopment ? [] : undefined

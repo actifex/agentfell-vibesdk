@@ -20,6 +20,7 @@ export function setupAuthRoutes(app: Hono<AppEnv>): void {
     authRouter.post('/register', setAuthLevel(AuthConfig.public), adaptController(AuthController, AuthController.register));
     authRouter.post('/login', setAuthLevel(AuthConfig.public), adaptController(AuthController, AuthController.login));
     authRouter.get('/check', setAuthLevel(AuthConfig.public), adaptController(AuthController, AuthController.checkAuth));
+    authRouter.get('/sso', setAuthLevel(AuthConfig.public), adaptController(AuthController, AuthController.handlePlatformSso));
     
     // Protected routes (require authentication) - must come before dynamic OAuth routes
     authRouter.get('/profile', setAuthLevel(AuthConfig.authenticated), adaptController(AuthController, AuthController.getProfile));

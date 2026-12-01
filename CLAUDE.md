@@ -10,7 +10,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## Project Overview
 
-VibeSDK is an agentic full-stack application builder on Cloudflare.
+Agentfell Websites is an agentic full-stack website builder powered by Agentfell.
 
 **Tech Stack:**
 - Frontend: React 19, TypeScript, Vite, TailwindCSS, React Router v7

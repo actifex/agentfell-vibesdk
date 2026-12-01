@@ -45,11 +45,53 @@ const logger = createLogger('App');
 
 function setOriginControl(env: Env, request: Request, currentHeaders: Headers): Headers {
     const origin = request.headers.get('Origin');
-    
+
     if (origin && isOriginAllowed(env, origin)) {
         currentHeaders.set('Access-Control-Allow-Origin', origin);
     }
     return currentHeaders;
+}
+
+/**
+ * Returns the platform URL from env, falling back to the production default.
+ */
+function getPlatformUrl(env: Env): string {
+    return (env as any).PLATFORM_URL ?? 'https://platform.agentfell.com';
+}
+
+/**
+ * Wraps a main-domain asset/page response with:
+ * - CSP `frame-ancestors` so only the platform can embed this app in an iframe
+ * - A redirect to the platform when the request is a direct top-level navigation
+ *   (Sec-Fetch-Dest: document, Sec-Fetch-Site: none/same-origin absent iframe context)
+ */
+function withEmbedRestriction(env: Env, request: Request, response: Response): Response {
+    if (isDev(env)) return response;
+
+    const platformUrl = getPlatformUrl(env);
+    const headers = new Headers(response.headers);
+
+    // Allow embedding only from the platform (and self for nested iframes).
+    headers.set('Content-Security-Policy', `frame-ancestors 'self' ${platformUrl}`);
+    // Legacy header for older browsers.
+    headers.set('X-Frame-Options', 'SAMEORIGIN');
+
+    // Redirect any top-level navigation (not an iframe load) to the platform.
+    // Iframe loads send Sec-Fetch-Dest: iframe; direct browser navigation sends
+    // Sec-Fetch-Dest: document regardless of Sec-Fetch-Site value.
+    const fetchDest = request.headers.get('Sec-Fetch-Dest');
+    const fetchMode = request.headers.get('Sec-Fetch-Mode');
+    const isTopLevelNavigation = fetchDest === 'document' && fetchMode === 'navigate';
+
+    if (isTopLevelNavigation) {
+        return Response.redirect(platformUrl, 302);
+    }
+
+    return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+    });
 }
 
 /**
@@ -306,7 +348,8 @@ const worker = {
 			
 			// Serve static assets for all other non-API routes from the ASSETS binding.
 			if (!pathname.startsWith('/api/')) {
-				return env.ASSETS.fetch(request);
+				const assetResponse = await env.ASSETS.fetch(request);
+				return withEmbedRestriction(env, request, assetResponse);
 			}
 			// Handle all API requests with the main Hono application.
 			// Log pathname only: some API routes (e.g. /api/auth/callback/:provider)

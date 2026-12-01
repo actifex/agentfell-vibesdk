@@ -899,4 +899,87 @@ export class AuthController extends BaseController {
             });
         }
     }
+
+    /**
+     * GET /api/auth/sso
+     * Platform SSO: verify an HMAC-signed token issued by the platform, create a vibesdk session,
+     * set the access-token cookie, and redirect to ?_next.
+     *
+     * Token format: <userId>:<expMs>:<sig>
+     * where sig = HMAC-SHA256("<userId>:<expMs>", VIBESDK_SSO_SECRET), base64url-encoded.
+     */
+    static async handlePlatformSso(request: Request, env: Env, _ctx: ExecutionContext, routeContext: RouteContext): Promise<Response> {
+        const token = routeContext.queryParams.get('_sso_token');
+        const next = routeContext.queryParams.get('_next') ?? '/';
+
+        // Validate _next is a safe relative path.
+        const safePath = /^\/[^/\\]/.test(next) || next === '/' ? next : '/';
+
+        if (!token) {
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+
+        const secret = env.VIBESDK_SSO_SECRET;
+        if (!secret) {
+            AuthController.logger.error('VIBESDK_SSO_SECRET is not configured');
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+
+        // Parse and verify the token.
+        const parts = token.split(':');
+        if (parts.length !== 3) {
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+        const [userId, expStr, sig] = parts;
+        const exp = parseInt(expStr, 10);
+
+        if (!userId || !expStr || !sig || isNaN(exp) || exp < Date.now()) {
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+
+        // Verify HMAC signature using Web Crypto (Cloudflare Workers).
+        const payload = `${userId}:${expStr}`;
+        const keyMaterial = await crypto.subtle.importKey(
+            'raw',
+            new TextEncoder().encode(secret),
+            { name: 'HMAC', hash: 'SHA-256' },
+            false,
+            ['verify']
+        );
+        const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        const valid = await crypto.subtle.verify('HMAC', keyMaterial, sigBytes, new TextEncoder().encode(payload));
+
+        if (!valid) {
+            AuthController.logger.warn('Invalid SSO token signature', { userId });
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+
+        // Look up the user and create a session.
+        const authService = new AuthService(env);
+        const user = await authService.getUserForAuth(userId);
+        if (!user) {
+            AuthController.logger.warn('SSO token references unknown user', { userId });
+            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+        }
+
+        const sessionService = new SessionService(env);
+        const { accessToken } = await sessionService.createSession(userId, request);
+
+        const redirectUrl = new URL(safePath, new URL(request.url).origin).toString();
+        const response = Response.redirect(redirectUrl, 302);
+
+        // Mutable headers are needed to set cookies on a redirect response.
+        const mutableResponse = new Response(null, {
+            status: 302,
+            headers: {
+                Location: redirectUrl,
+            },
+        });
+        setSecureAuthCookies(mutableResponse, {
+            accessToken,
+            accessTokenExpiry: SessionService.config.sessionTTL,
+        });
+
+        return mutableResponse;
+    }
 }

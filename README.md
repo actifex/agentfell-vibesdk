@@ -1,18 +1,16 @@
-# Cloudflare VibeSDK
+# Agentfell Websites
 
-> An open source, agentic platform for building and deploying full-stack applications on Cloudflare.
+> An agentic platform for building and deploying full-stack websites, powered by Agentfell.
 
 <div align="center">
 
-**[Try VibeSDK at build.cloudflare.dev](https://build.cloudflare.dev)**
-
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/vibesdk)
+**[Try Agentfell Websites at websites.agentfell.com](https://websites.agentfell.com)**
 
 </div>
 
-## What is VibeSDK?
+## What is Agentfell Websites?
 
-VibeSDK lets people build full-stack applications by working with an AI coding agent. Describe what you want, answer clarifying questions, and follow the agent as it plans, edits files, deploys previews, inspects errors, and iterates with you in the loop.
+Agentfell Websites lets people build full-stack websites by working with an AI coding agent. Describe what you want, answer clarifying questions, and follow the agent as it plans, edits files, deploys previews, inspects errors, and iterates with you in the loop.
 
 The platform runs the complete workflow on Cloudflare. Think drives the agentic model-and-tool loop, a Durable Object provides an isolated workspace for each project, Dynamic Workers serve generated application previews, Durable Object Facets provide per-app SQLite storage, and Cloudflare Artifacts stores durable git history and restore points.
 

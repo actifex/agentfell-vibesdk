@@ -1115,7 +1115,7 @@ function ChatSession() {
 	return (
 		<RollbackContext.Provider value={rollbackHandler}>
 			<title>
-				{headerTitle ? `${headerTitle} - Build` : 'Chat - Build'}
+				{headerTitle ? `${headerTitle} - Agentfell Websites` : 'Chat - Agentfell Websites'}
 			</title>
 			<div className="size-full flex flex-col min-h-0 text-text-primary">
 				<div className="flex-1 flex min-h-0 overflow-hidden justify-center">

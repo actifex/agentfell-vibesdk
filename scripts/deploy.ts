@@ -800,14 +800,14 @@ class CloudflareDeploymentManager {
 
 					// Replace any existing database name in the wrangler d1 migrations apply command
 					let newCommand = oldCommand.replace(
-						/wrangler d1 migrations apply [^\s]+ /,
-						`wrangler d1 migrations apply ${databaseName} `,
+						/bunx wrangler d1 migrations apply [^\s]+ /,
+						`bunx wrangler d1 migrations apply ${databaseName} `,
 					);
 
 					// Inject `--config <path>` once, if needed and not already present.
 					if (wranglerConfigArg && !/--config\s/.test(newCommand)) {
 						newCommand = newCommand.replace(
-							/wrangler d1 migrations apply [^\s]+/,
+							/bunx wrangler d1 migrations apply [^\s]+/,
 							(match: string) => `${match}${wranglerConfigArg}`,
 						);
 					}
@@ -1619,7 +1619,7 @@ class CloudflareDeploymentManager {
 		console.log('🚀 Deploying to Cloudflare Workers...');
 
 		try {
-			execSync(`wrangler deploy${this.getWranglerConfigArg()}`, {
+			execSync(`bunx wrangler deploy${this.getWranglerConfigArg()}`, {
 				stdio: 'inherit',
 				cwd: PROJECT_ROOT,
 			});
@@ -1874,7 +1874,7 @@ class CloudflareDeploymentManager {
 				return;
 			}
 
-			execSync(`wrangler secret bulk .prod.vars${this.getWranglerConfigArg()}`, {
+			execSync(`bunx wrangler secret bulk .prod.vars${this.getWranglerConfigArg()}`, {
 				stdio: 'inherit',
 				cwd: PROJECT_ROOT,
 			});

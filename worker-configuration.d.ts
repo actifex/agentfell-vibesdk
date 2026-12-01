@@ -33,6 +33,8 @@ declare namespace Cloudflare {
 		GITHUB_EXPORTER_CLIENT_ID: string;
 		GITHUB_EXPORTER_CLIENT_SECRET: string;
 		JWT_SECRET: string;
+		VIBESDK_SSO_SECRET: string;
+		VIBESDK_INTERNAL_SECRET: string;
 		BENCHMARK_MODE: string;
 		CF_OAUTH_ENCRYPTION_KEY: string;
 		CLOUDFLARE_OAUTH_CLIENT_ID: string;
