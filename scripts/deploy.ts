@@ -1618,10 +1618,30 @@ class CloudflareDeploymentManager {
 	private async wranglerDeploy(): Promise<void> {
 		console.log('🚀 Deploying to Cloudflare Workers...');
 
+		// Use the podman wrapper as the Docker CLI if Docker Desktop is not available.
+		// Wrangler uses WRANGLER_DOCKER_BIN to locate the container build tool and
+		// DOCKER_HOST to connect to the container daemon socket.
+		const podmanWrapper = join(PROJECT_ROOT, 'scripts', 'podman-wrapper.sh');
+		const deployEnv: NodeJS.ProcessEnv = { ...process.env };
+		if (!process.env.WRANGLER_DOCKER_BIN && existsSync(podmanWrapper)) {
+			deployEnv.WRANGLER_DOCKER_BIN = podmanWrapper;
+		}
+		if (!process.env.DOCKER_HOST) {
+			try {
+				const podmanSocket = execSync('podman machine inspect --format {{.ConnectionInfo.PodmanSocket.Path}} 2>/dev/null', { encoding: 'utf-8' }).trim();
+				if (podmanSocket && existsSync(podmanSocket)) {
+					deployEnv.DOCKER_HOST = `unix://${podmanSocket}`;
+				}
+			} catch {
+				// podman not available or not running — continue without it
+			}
+		}
+
 		try {
 			execSync(`bunx wrangler deploy${this.getWranglerConfigArg()}`, {
 				stdio: 'inherit',
 				cwd: PROJECT_ROOT,
+				env: deployEnv,
 			});
 
 			console.log('✅ Wrangler deployment completed');

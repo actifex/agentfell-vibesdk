@@ -4,6 +4,7 @@ import { SidebarProvider, useSidebar } from '@cloudflare/kumo';
 import { AppSidebar } from './app-sidebar';
 import { GlobalHeader } from './global-header';
 import { HeaderProvider } from './header-context';
+import { useIsEmbedded } from '@/hooks/use-is-embedded';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -47,7 +48,8 @@ function getSidebarDefaultOpen(): boolean {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-	const defaultOpen = React.useMemo(() => getSidebarDefaultOpen(), []);
+	const isEmbedded = useIsEmbedded();
+	const defaultOpen = React.useMemo(() => !isEmbedded && getSidebarDefaultOpen(), [isEmbedded]);
 
 	return (
 		<SidebarProvider
@@ -55,13 +57,12 @@ export function AppLayout({ children }: AppLayoutProps) {
 			collapsible="icon"
 			resizable={false}
 			mobileBreakpoint={768}
-			// peekable
-			onOpenChange={persistSidebarState}
+			onOpenChange={isEmbedded ? undefined : persistSidebarState}
 			className="vibesdk-sidebar-wrapper"
 		>
 			<HeaderProvider>
-				<SidebarKeyboardShortcut />
-				<AppSidebar />
+				{!isEmbedded && <SidebarKeyboardShortcut />}
+				{!isEmbedded && <AppSidebar />}
 				<main className="bg-kumo-canvas flex flex-col h-screen relative flex-1 min-w-0 overflow-hidden">
 					<GlobalHeader />
 					<div className="flex-1 min-h-0 overflow-auto bg-kumo-canvas">

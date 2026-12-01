@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SidebarTrigger, cn, useSidebar } from '@cloudflare/kumo';
 import { useAuth } from '@/contexts/auth-context';
+import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { ChevronRight, AlertCircle } from 'lucide-react';
 import { SignInIcon } from '@phosphor-icons/react';
 import { usePlatformStatus } from '@/hooks/use-platform-status';
@@ -22,6 +23,7 @@ export function GlobalHeader() {
 	const { isMobile } = useSidebar();
 	const { content } = useHeaderContent();
 	const { status } = usePlatformStatus();
+	const isEmbedded = useIsEmbedded();
 	const [isChangelogOpen, setIsChangelogOpen] = useState(false);
 	const hasMaintenanceMessage = Boolean(
 		status.hasActiveMessage && status.globalUserMessage.trim().length > 0,
@@ -37,11 +39,13 @@ export function GlobalHeader() {
 		}
 	}, [hasChangeLogs]);
 
+	const hideHeader = isEmbedded && !content?.trailing;
+
 	return (
 		<>
-			<header className={cn('sticky top-0 z-10')}>
+			<header className={cn('sticky top-0 z-10', hideHeader && 'hidden')}>
 				<div className="relative flex h-12 items-center gap-2 border-b border-kumo-line pl-2 pr-3 md:gap-3 md:px-4">
-					{isMobile ? (
+					{isMobile && !isEmbedded ? (
 						<SidebarTrigger
 							aria-label="Toggle sidebar"
 							className="shrink-0"
@@ -73,7 +77,7 @@ export function GlobalHeader() {
 
 					<div className="flex items-center justify-end gap-1.5 shrink-0">
 						{content?.trailing}
-						{!authLoading && !user && (
+						{!isEmbedded && !authLoading && !user && (
 							<OrangeButton
 								size="sm"
 								onClick={() => showAuthModal()}
