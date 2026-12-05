@@ -124,7 +124,7 @@
 		{
 			"binding": "DB",
 			"database_name": "agentfell-vibesdk-db",
-			"database_id": "72d6c742-f0f2-404d-9c6b-1b64f15f8c71",
+			"database_id": "d5e42322-9ece-43ee-8e37-2abe7b59f19e",
 			"migrations_dir": "migrations"
 		}
 	],

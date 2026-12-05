@@ -16,6 +16,7 @@ import { CompletionSignal, Message, MessageContent, MessageRole } from './common
 import { ToolCallResult, ToolDefinition, toOpenAITool } from '../tools/types';
 import { AgentActionKey, AI_MODEL_CONFIG, AIModelConfig, AIModels, InferenceMetadata, type InferenceRuntimeOverrides } from './config.types';
 import { RateLimitService } from '../../services/rate-limit/rateLimits';
+import { PlatformCreditService } from '../../services/platform-credit/PlatformCreditService';
 import { hasCloudflareConfigured } from '../../services/rate-limit/usageChecker';
 import { getUserConfigurableSettings } from '../../config';
 import { SecurityError, RateLimitExceededError } from 'shared/types/errors';
@@ -741,6 +742,14 @@ export async function infer<OutputSchema extends z.ZodObject>({
             isUsingBYOK,
             hasCfConnected
         );
+
+        // For org accounts, deduct from the platform credit pool.
+        if (metadata.userId.startsWith('org_')) {
+            const creditCost = AI_MODEL_CONFIG[modelName as AIModels]?.creditCost;
+            if (creditCost && creditCost > 0) {
+                await PlatformCreditService.deduct(env, metadata.userId, creditCost, modelName);
+            }
+        }
         
         // Notify that usage was consumed
         onUsageConsumed?.();
