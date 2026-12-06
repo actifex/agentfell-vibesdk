@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { generateId } from '../../../utils/idGenerator';
 import { createDatabaseService } from '../../../database/database';
 import { AppService, ModelConfigService } from '../../../database';
+import type { AppWithFavoriteStatus } from '../../../database/types';
 import { createLogger } from '../../../logger';
 import { getAgentStub, getTemplateForQuery } from '../../../agents';
 import { getBehaviorTypeForProject } from '../../../agents/core/features';
@@ -12,7 +13,7 @@ import { getPreviewDomain } from 'worker/utils/urls';
 import { getTemplateImportantFiles } from 'worker/services/sandbox/utils';
 import { getUserGateway } from '../../../services/rate-limit/usageChecker';
 import { readTokenCookie } from '../../../utils/oauthCookie';
-import type { RouteContext } from '../types/route-context';
+import type { RouteContext } from '../../types/route-context';
 import type { AuthUser } from '../../../types/auth-types';
 
 const logger = createLogger('InternalController');
@@ -121,15 +122,24 @@ export class InternalController extends BaseController {
         }
 
         const appService = new AppService(env);
-        const apps = await appService.getUserAppsWithFavorites(userId, { limit: 100 });
+        const apps: AppWithFavoriteStatus[] = [];
+        const pageSize = 100;
+        for (let offset = 0; ; offset += pageSize) {
+            const page = await appService.getUserAppsWithFavorites(userId, { limit: pageSize, offset });
+            apps.push(...page);
+            if (page.length < pageSize) break;
+        }
 
         return Response.json({
             apps: apps.map(app => ({
                 id: app.id,
                 title: app.title,
+                description: app.description,
+                screenshotUrl: app.screenshotUrl,
+                status: app.status,
                 updatedAt: app.updatedAt,
             })),
-        });
+        }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     /**
@@ -260,13 +270,13 @@ export class InternalController extends BaseController {
 
         const baseInitArgs = {
             query,
-            language: 'typescript',
+            language: 'typescript' as const,
             frameworks: ['react', 'vite'],
             hostname,
             inferenceContext,
             images: [],
             onBlueprintChunk: (chunk: string) => { writer.write({ chunk }); },
-        } as const;
+        };
 
         const initArgs = isThink
             ? baseInitArgs

@@ -154,7 +154,7 @@ interface SecureHeadersConfig {
  * Secure Headers Configuration
  * Comprehensive security headers with CSP
  */
-export function getSecureHeadersConfig(env: Env): SecureHeadersConfig {
+export function getSecureHeadersConfig(env: Env, pathname = ''): SecureHeadersConfig {
     const isDevelopment = isDev(env);
     const previewDomain = getPreviewDomain(env);
     const connectSources = [
@@ -234,7 +234,12 @@ export function getSecureHeadersConfig(env: Env): SecureHeadersConfig {
         
         // Cross-Origin policies
         crossOriginEmbedderPolicy: 'require-corp',
-        crossOriginResourcePolicy: 'same-origin',
+        // Screenshot access is already gated by an app-scoped signed token.
+        // Allow those images to be embedded on the platform's separate origin,
+        // while keeping every other resource same-origin.
+        crossOriginResourcePolicy: /^\/api\/screenshots\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,128}$/.test(pathname)
+            ? 'cross-origin'
+            : 'same-origin',
         crossOriginOpenerPolicy: 'same-origin',
         
         // Origin Agent Cluster

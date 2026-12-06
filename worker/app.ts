@@ -32,7 +32,7 @@ export function createApp(env: Env): Hono<AppEnv> {
             return next();
         }
         // Apply secure headers
-        return secureHeaders(getSecureHeadersConfig(env))(c, next);
+        return secureHeaders(getSecureHeadersConfig(env, pathname))(c, next);
     });
     
     // CORS configuration
