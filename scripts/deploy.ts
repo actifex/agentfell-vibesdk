@@ -87,6 +87,7 @@ interface EnvironmentConfig {
 	TEMPLATES_REPOSITORY: string;
 	CLOUDFLARE_AI_GATEWAY?: string;
 	CLOUDFLARE_AI_GATEWAY_TOKEN?: string;
+	SANDBOX_CONTAINER_IMAGE?: string;
 }
 
 class DeploymentError extends Error {
@@ -264,6 +265,7 @@ class CloudflareDeploymentManager {
 				process.env.CLOUDFLARE_AI_GATEWAY ||
 				this.config.vars?.CLOUDFLARE_AI_GATEWAY || "orange-build-gateway",
 			CLOUDFLARE_AI_GATEWAY_TOKEN: aiGatewayToken,
+			SANDBOX_CONTAINER_IMAGE: process.env.SANDBOX_CONTAINER_IMAGE,
 		};
 	}
 
@@ -1405,6 +1407,74 @@ class CloudflareDeploymentManager {
 	}
 
 	/**
+	 * Swaps the container image from a local Dockerfile to a pre-built registry image.
+	 * Used in CI environments where Docker is unavailable for building images.
+	 * Returns the original image string if changed, null otherwise.
+	 */
+	private updateContainerImage(): string | null {
+		const registryImage = this.env.SANDBOX_CONTAINER_IMAGE;
+		if (!registryImage) return null;
+
+		try {
+			const { content, config } = this.readWranglerConfig();
+
+			if (!config.containers || !Array.isArray(config.containers)) return null;
+
+			const idx = config.containers.findIndex(
+				(c) => c.class_name === 'UserAppSandboxService',
+			);
+			if (idx === -1) return null;
+
+			const originalImage = config.containers[idx].image as string;
+			if (originalImage === registryImage) return null;
+
+			const edits = modify(
+				content,
+				['containers', idx, 'image'],
+				registryImage,
+				CloudflareDeploymentManager.JSONC_FORMAT_OPTIONS,
+			);
+			this.writeWranglerConfig(applyEdits(content, edits));
+			this.logSuccess(`Switched container image to pre-built registry image`, [
+				`From: ${originalImage}`,
+				`To:   ${registryImage}`,
+			]);
+			return originalImage;
+		} catch (error) {
+			this.logWarning(
+				`Could not update container image: ${error instanceof Error ? error.message : String(error)}`,
+				['Continuing with Dockerfile build (may fail if Docker is unavailable)'],
+			);
+			return null;
+		}
+	}
+
+	/**
+	 * Restores the container image in wrangler.jsonc to its original value.
+	 */
+	private restoreContainerImage(originalImage: string): void {
+		try {
+			const { content, config } = this.readWranglerConfig();
+			if (!config.containers || !Array.isArray(config.containers)) return;
+			const idx = config.containers.findIndex(
+				(c) => c.class_name === 'UserAppSandboxService',
+			);
+			if (idx === -1) return;
+			const edits = modify(
+				content,
+				['containers', idx, 'image'],
+				originalImage,
+				CloudflareDeploymentManager.JSONC_FORMAT_OPTIONS,
+			);
+			this.writeWranglerConfig(applyEdits(content, edits));
+		} catch (error) {
+			console.warn(
+				`⚠️  Could not restore container image: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+
+	/**
 	 * Updates dispatch namespace configuration based on DISPATCH_NAMESPACE (env var overrides wrangler.jsonc)
 	 * If dispatch namespaces are not available, clears the DISPATCH_NAMESPACE var
 	 */
@@ -2095,6 +2165,7 @@ class CloudflareDeploymentManager {
 		const startTime = Date.now();
         let customDomain: string | null = null;
 		let originalDockerfileContent: string | null = null;
+		let originalContainerImage: string | null = null;
 
 		try {
 			// Step 1: Early Configuration Updates (must happen before any wrangler commands)
@@ -2112,6 +2183,11 @@ class CloudflareDeploymentManager {
 
 			console.log('   🔧 Updating container instance types');
 			this.updateContainerInstanceTypes();
+
+			if (this.env.SANDBOX_CONTAINER_IMAGE) {
+				console.log('   🔧 Switching container image to pre-built registry image');
+				originalContainerImage = this.updateContainerImage();
+			}
 
 			console.log('   🔧 Configuring Artifacts binding');
 			this.removeArtifactsBindingIfDisabled();
@@ -2194,7 +2270,10 @@ class CloudflareDeploymentManager {
 				console.log('\n📋 Step 7: Restoring original configuration...');
 				await this.restoreOriginalVars(conflictingVars);
 				this.restoreArtifactsBinding();
-				
+				if (originalContainerImage) {
+					this.restoreContainerImage(originalContainerImage);
+				}
+
 				// Clear the backup since we've restored
 				this.conflictingVarsForCleanup = null;
 			}

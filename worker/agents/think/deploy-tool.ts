@@ -20,8 +20,8 @@ const DESCRIPTION = [
 	"Defaults to the 'main' branch.",
 ].join('\n');
 
-export function createDeploySpaceTool(opts: { getStub: () => SpaceWorkspaceStub }): Tool {
-	const { getStub } = opts;
+export function createDeploySpaceTool(opts: { getStub: () => SpaceWorkspaceStub; spaceName: string }): Tool {
+	const { getStub, spaceName } = opts;
 	return tool({
 		description: DESCRIPTION,
 		inputSchema: z.object({
@@ -43,6 +43,23 @@ export function createDeploySpaceTool(opts: { getStub: () => SpaceWorkspaceStub 
 				const result = await withDurableObjectResetRetry(getStub, (stub) => stub.deploy(branch));
 				return JSON.stringify({ branch, ...(result as Record<string, unknown>) }, null, 2);
 			} catch (e) {
+				// SpaceDO aborts itself after a successful deploy so it restarts fresh
+				// (evicting cached Facet workers). The abort races the JSRPC response and
+				// sometimes wins, making a succeeded deploy look like a failure. Treat it
+				// as success and let the caller re-read the preview.
+				const msg = e instanceof Error ? e.message : String(e);
+				console.warn('[deploy-tool] caught error after deploy RPC', {
+					message: msg,
+					name: e instanceof Error ? e.name : typeof e,
+					stack: e instanceof Error ? e.stack?.split('\n')[0] : undefined,
+				});
+				if (msg.includes("Generated app deployment updated")) {
+					return JSON.stringify({
+						branch,
+						deployed: true,
+						preview_url: `/space/${spaceName}/preview/${encodeURIComponent(branch)}/`,
+					});
+				}
 				return JSON.stringify({
 					branch,
 					error: `Deploy failed: ${e instanceof Error ? e.message : String(e)}`,

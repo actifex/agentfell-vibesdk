@@ -108,8 +108,8 @@
 	"containers": [
 		{
 			"class_name": "UserAppSandboxService",
-			"image": "./SandboxDockerfile",
-			// "image": "registry.cloudflare.com/vibesdk-production-userappsandboxservice:cfe197fc",
+			// "image": "./SandboxDockerfile",
+			"image": "registry.cloudflare.com/52f1538f3a934b890c7e5faab2584774/agentfell-vibesdk-userappsandboxservice:1453c30d",
 			// Altering max_instances value will have no effect. Please use the MAX_SANDBOX_INSTANCES var instead.
 			"max_instances": 10,
 			// ATTENTION: Altering instance_type value will have no effect. Please use the SANDBOX_INSTANCE_TYPE var instead.
@@ -264,7 +264,8 @@
 			},
 			"version": "1.0.0"
 		},
-		"PLATFORM_API_URL": "https://platform.agentfell.com"
+		"PLATFORM_API_URL": "https://platform.agentfell.com",
+		"SANDBOX_CONTAINER_IMAGE": "registry.cloudflare.com/52f1538f3a934b890c7e5faab2584774/agentfell-vibesdk-userappsandboxservice:1453c30d"
 	},
 	"workers_dev": false,
 	"preview_urls": false,

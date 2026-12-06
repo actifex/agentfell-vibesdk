@@ -894,10 +894,17 @@ export class ThinkCodingBehavior
 			this.broadcast(WebSocketMessageResponses.DEPLOYMENT_COMPLETED, { previewURL: url });
 			return url;
 		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e);
+			// SpaceDO aborts itself after a successful deploy to evict cached Facet
+			// workers. The abort races the JSRPC response and sometimes wins, making
+			// a succeeded deploy look like a failure. Treat it as success.
+			if (msg.includes('Generated app deployment updated')) {
+				const url = await this.getBrowserPreviewURL();
+				this.broadcast(WebSocketMessageResponses.DEPLOYMENT_COMPLETED, { previewURL: url });
+				return url;
+			}
 			this.logger.warn('SpaceDO.deploy failed', e);
-			this.broadcast(WebSocketMessageResponses.DEPLOYMENT_FAILED, {
-				error: e instanceof Error ? e.message : String(e),
-			});
+			this.broadcast(WebSocketMessageResponses.DEPLOYMENT_FAILED, { error: msg });
 			return null;
 		}
 	}
