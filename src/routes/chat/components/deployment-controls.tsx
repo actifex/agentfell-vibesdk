@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from 'react';
 import { Button } from '../../../components/primitives/button';
-import { Loader, ExternalLink, Zap, Check, Globe, Lock, Share2 } from 'lucide-react';
+import { Loader, ExternalLink, Zap, Check, Lock, Share2 } from 'lucide-react';
 import { cn } from '@cloudflare/kumo';
 import { apiClient } from '../../../lib/api-client';
 import { toast } from 'sonner';
@@ -151,7 +151,7 @@ export function DeploymentControls({
 
 		try {
 			setIsUpdatingVisibility(true);
-			const newVisibility = localVisibility === 'private' ? 'public' : 'private';
+			const newVisibility = 'private';
 
 			const response = await apiClient.updateAppVisibility(appId, newVisibility);
 
@@ -159,11 +159,7 @@ export function DeploymentControls({
 				setLocalVisibility(newVisibility);
 				onVisibilityUpdate?.(newVisibility);
 
-				if (newVisibility === 'public') {
-					toast.success('🎉 Your app is now public! Share the link with anyone.');
-				} else {
-					toast.success('App is now private');
-				}
+				toast.success('App is now private');
 			} else {
 				throw new Error(response.error?.message || 'Failed to update visibility');
 			}
@@ -383,10 +379,14 @@ export function DeploymentControls({
 						</div>
 					)}
 
-					{/* Action Buttons - Enhanced with visibility toggle */}
+					{/* Action buttons */}
 					<div className={cn(
 						"grid gap-3",
-						isRedeployReady ? "grid-cols-3" : "grid-cols-2"
+						(isRedeployReady ? 1 : 0) + (deploymentTarget === 'platform' && appId && localVisibility === 'public' ? 1 : 0) > 1
+							? "grid-cols-3"
+							: isRedeployReady || (deploymentTarget === 'platform' && appId && localVisibility === 'public')
+								? "grid-cols-2"
+								: "grid-cols-1"
 					)}>
 						{/* View Live Site Button */}
 						<Button
@@ -398,28 +398,18 @@ export function DeploymentControls({
 							View Live
 						</Button>
 
-						{/* Make Public/Private Button - Always visible after deployment */}
-						{deploymentTarget === 'platform' && appId && (
+						{/* Public sites can still be made private. */}
+						{deploymentTarget === 'platform' && appId && localVisibility === 'public' && (
 							<Button
 								onClick={handleToggleVisibility}
 								disabled={isUpdatingVisibility}
 								variant="secondary"
-								className={cn(
-									"h-10 text-sm font-medium transition-all duration-200 shadow-sm",
-									localVisibility === 'private'
-										? "bg-brand hover:bg-brand/90 text-white border-brand hover:shadow-md hover:scale-[1.02]"
-										: "bg-kumo-base hover:bg-bg-4 text-text-primary hover:shadow-sm hover:scale-[1.02]"
-								)}
+								className="h-10 text-sm font-medium transition-all duration-200 shadow-sm bg-kumo-base hover:bg-bg-4 text-text-primary hover:shadow-sm hover:scale-[1.02]"
 							>
 								{isUpdatingVisibility ? (
 									<>
 										<Loader className="w-4 h-4 mr-2 animate-spin" />
 										Updating...
-									</>
-								) : localVisibility === 'private' ? (
-									<>
-										<Globe className="w-4 h-4 mr-2" />
-										Make Public
 									</>
 								) : (
 									<>

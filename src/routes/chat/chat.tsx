@@ -26,7 +26,6 @@ import {
 	GitBranch,
 	Globe,
 	Lock,
-	LockOpen,
 } from '@phosphor-icons/react';
 import {
 	Badge,
@@ -92,7 +91,6 @@ import { queryKeys } from '@/lib/query-keys';
 import { ApiError } from '@/lib/api-client';
 import { capitalizeFirstLetter } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/header-context';
-import { CloudflareLogo } from '@/components/icons/logos';
 
 const isPhasicBlueprint = (
 	blueprint?: BlueprintType | null,
@@ -150,7 +148,7 @@ function ChatSession() {
 
 	// Load existing app data if chatId is provided
 	const { app, loading: appLoading, refetch: refetchApp } = useApp(urlChatId);
-	const { mutateAsync: updateVisibility, isPending: isUpdatingVisibility } =
+	const { mutateAsync: updateVisibility } =
 		useUpdateAppVisibility(app?.id);
 	const { mutateAsync: toggleFavorite } = useToggleAppFavorite(app?.id);
 	const toast = useKumoToastManager();
@@ -422,10 +420,8 @@ function ChatSession() {
 								disabled={isDeploying || files.length === 0}
 								onClick={() => handleDeployToCloudflare(chatId || '', userAccountDeployEnabled ? 'user' : 'platform')}
 							>
-								{isDeploying ? (
+								{isDeploying && (
 									<LoaderCircle className="size-3.5 animate-spin" />
-								) : (
-									<CloudflareLogo className="size-3.5" />
 								)}
 								{isDeploying
 									? 'Deploying...'
@@ -436,23 +432,6 @@ function ChatSession() {
 											: 'Deploy'}
 							</Button>
 						</>
-					)}
-					{isOwner && app?.visibility === 'private' && (
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={handleToggleVisibility}
-							disabled={isUpdatingVisibility}
-							loading={isUpdatingVisibility}
-							icon={
-								<LockOpen
-									className="size-3.5"
-									weight="duotone"
-								/>
-							}
-						>
-							Make public
-						</Button>
 					)}
 					{isOwner && app?.visibility === 'public' && (
 						<Button
@@ -513,7 +492,6 @@ function ChatSession() {
 		app,
 		isOwner,
 		navigate,
-		isUpdatingVisibility,
 		handleToggleVisibility,
 		handleFavorite,
 		isFavorited,
