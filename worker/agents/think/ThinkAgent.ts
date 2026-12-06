@@ -26,6 +26,7 @@ import { RateLimitService } from '../../services/rate-limit/rateLimits';
 import { hasCloudflareConfigured } from '../../services/rate-limit/usageChecker';
 import type { RateLimitSettings } from '../../services/rate-limit/config';
 import { THINK_MODEL_CONFIG } from './model-config';
+import { PlatformCreditService } from '../../services/platform-credit/PlatformCreditService';
 
 /**
  * Per-instance configuration pushed into a {@link ThinkAgent} by the host
@@ -372,6 +373,9 @@ export class ThinkAgent extends Think<Env> {
 				this.turnUsage.hasCloudflareConfigured,
 				{ creditCost: THINK_MODEL_CONFIG.creditCost, throwOnExceeded: false },
 			);
+			if (config.userId.startsWith('org_') && THINK_MODEL_CONFIG.creditCost > 0) {
+				await PlatformCreditService.deduct(this.env, config.userId, THINK_MODEL_CONFIG.creditCost, THINK_MODEL_CONFIG.name);
+			}
 		}
 		if (ctx.stepNumber >= this.maxSteps - 1) {
 			return {

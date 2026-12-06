@@ -263,7 +263,8 @@
 				}
 			},
 			"version": "1.0.0"
-		}
+		},
+		"PLATFORM_API_URL": "https://platform.agentfell.com"
 	},
 	"workers_dev": false,
 	"preview_urls": false,
