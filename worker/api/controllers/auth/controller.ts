@@ -916,25 +916,25 @@ export class AuthController extends BaseController {
         const safePath = /^\/[^/\\]/.test(next) || next === '/' ? next : '/';
 
         if (!token) {
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Platform sign-in token is required', { status: 401 });
         }
 
         const secret = env.VIBESDK_SSO_SECRET;
         if (!secret) {
             AuthController.logger.error('VIBESDK_SSO_SECRET is not configured');
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Platform sign-in is unavailable', { status: 503 });
         }
 
         // Parse and verify the token.
         const parts = token.split(':');
         if (parts.length !== 3) {
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Invalid or expired platform sign-in token', { status: 401 });
         }
         const [userId, expStr, sig] = parts;
         const exp = parseInt(expStr, 10);
 
         if (!userId || !expStr || !sig || isNaN(exp) || exp < Date.now()) {
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Invalid or expired platform sign-in token', { status: 401 });
         }
 
         // Verify HMAC signature using Web Crypto (Cloudflare Workers).
@@ -946,12 +946,17 @@ export class AuthController extends BaseController {
             false,
             ['verify']
         );
-        const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        let sigBytes: Uint8Array;
+        try {
+            sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        } catch {
+            return new Response('Invalid or expired platform sign-in token', { status: 401 });
+        }
         const valid = await crypto.subtle.verify('HMAC', keyMaterial, sigBytes, new TextEncoder().encode(payload));
 
         if (!valid) {
             AuthController.logger.warn('Invalid SSO token signature', { userId });
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Invalid or expired platform sign-in token', { status: 401 });
         }
 
         // Look up the user and create a session.
@@ -959,14 +964,13 @@ export class AuthController extends BaseController {
         const user = await authService.getUserForAuth(userId);
         if (!user) {
             AuthController.logger.warn('SSO token references unknown user', { userId });
-            return Response.redirect(new URL(safePath, new URL(request.url).origin).toString(), 302);
+            return new Response('Platform sign-in account is unavailable', { status: 401 });
         }
 
         const sessionService = new SessionService(env);
         const { accessToken } = await sessionService.createSession(userId, request);
 
         const redirectUrl = new URL(safePath, new URL(request.url).origin).toString();
-        const response = Response.redirect(redirectUrl, 302);
 
         // Mutable headers are needed to set cookies on a redirect response.
         const mutableResponse = new Response(null, {

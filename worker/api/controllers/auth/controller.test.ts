@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthController } from './controller';
 import type { RouteContext } from '../../types/route-context';
 
-const { mockGetOAuthAuthorizationUrl, mockHandleOAuthCallback, mockGetPendingLinkUserId, mockProvisionFromToken } =
+const { mockGetOAuthAuthorizationUrl, mockHandleOAuthCallback, mockGetPendingLinkUserId, mockProvisionFromToken, mockGetUserForAuth, mockCreateSession } =
 	vi.hoisted(() => ({
 		mockGetOAuthAuthorizationUrl: vi.fn(),
 		mockHandleOAuthCallback: vi.fn(),
 		mockGetPendingLinkUserId: vi.fn(),
 		mockProvisionFromToken: vi.fn(),
+		mockGetUserForAuth: vi.fn(),
+		mockCreateSession: vi.fn(),
 	}));
 
 vi.mock('../../../database/services/AuthService', () => ({
@@ -15,7 +17,15 @@ vi.mock('../../../database/services/AuthService', () => ({
 		getOAuthAuthorizationUrl: mockGetOAuthAuthorizationUrl,
 		handleOAuthCallback: mockHandleOAuthCallback,
 		getPendingLinkUserId: mockGetPendingLinkUserId,
+		getUserForAuth: mockGetUserForAuth,
 	})),
+}));
+
+vi.mock('../../../database/services/SessionService', () => ({
+	SessionService: class {
+		static config = { sessionTTL: 3600 };
+		createSession = mockCreateSession;
+	},
 }));
 
 vi.mock('../../../services/cloudflare/CloudflareProvisioningService', () => ({
@@ -45,6 +55,58 @@ function makeContext(overrides: Partial<RouteContext> = {}): RouteContext {
 		...overrides,
 	} as unknown as RouteContext;
 }
+
+describe('AuthController.handlePlatformSso', () => {
+	const request = new Request(`${BASE_URL}/api/auth/sso`, {
+		headers: { Cookie: 'access_token=previous-org-session' },
+	});
+	const ssoEnv = { ...testEnv, VIBESDK_SSO_SECRET: 'test-sso-secret' } as Env;
+
+	it.each([
+		['missing', ''],
+		['malformed', 'not-a-token'],
+		['expired', `org_shared:${Date.now() - 1000}:signature`],
+		['invalid signature', `org_shared:${Date.now() + 60_000}:AAAA`],
+		['invalid base64', `org_shared:${Date.now() + 60_000}:%%%`],
+	])('rejects a %s token instead of continuing with an existing session', async (_label, token) => {
+		const queryParams = new URLSearchParams({ _sso_token: token, _next: '/chat/app-1' });
+		const response = await AuthController.handlePlatformSso(
+			request, ssoEnv, {} as ExecutionContext, makeContext({ queryParams }),
+		);
+		expect(response.status).toBe(401);
+		expect(response.headers.get('Location')).toBeNull();
+	});
+
+	it('fails closed when platform SSO is not configured', async () => {
+		const response = await AuthController.handlePlatformSso(
+			request, testEnv, {} as ExecutionContext,
+			makeContext({ queryParams: new URLSearchParams({ _sso_token: 'token' }) }),
+		);
+		expect(response.status).toBe(503);
+		expect(response.headers.get('Location')).toBeNull();
+	});
+
+	it('creates a session for the account in a valid token', async () => {
+		const payload = `org_shared:${Date.now() + 60_000}`;
+		const key = await crypto.subtle.importKey(
+			'raw', new TextEncoder().encode(ssoEnv.VIBESDK_SSO_SECRET),
+			{ name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+		);
+		const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+		const sig = btoa(String.fromCharCode(...new Uint8Array(signature)))
+			.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		mockGetUserForAuth.mockResolvedValue({ id: 'org_shared' });
+		mockCreateSession.mockResolvedValue({ accessToken: 'new-session' });
+		const response = await AuthController.handlePlatformSso(
+			request, ssoEnv, {} as ExecutionContext,
+			makeContext({ queryParams: new URLSearchParams({ _sso_token: `${payload}:${sig}`, _next: '/chat/app-1' }) }),
+		);
+		expect(response.status).toBe(302);
+		expect(response.headers.get('Location')).toBe(`${BASE_URL}/chat/app-1`);
+		expect(mockCreateSession).toHaveBeenCalledWith('org_shared', request);
+		expect(response.headers.get('Set-Cookie')).toContain('new-session');
+	});
+});
 
 describe('AuthController.initiateOAuth failure', () => {
 	beforeEach(() => {
